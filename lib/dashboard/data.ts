@@ -73,7 +73,7 @@ function firstRow<T>(rel: T[] | T | null | undefined): T | null {
 
 /** "YYYY-MM" → prvi dan meseca; nevažeće ili buduće vrednosti → tekući mesec. */
 function parseMonthKey(key: string | undefined, now: Date): Date {
-  const m = key ? /^(d{4})-(d{2})$/.exec(key) : null
+  const m = key ? /^(\d{4})-(\d{2})$/.exec(key) : null
   const current = startOfMonth(now)
   if (!m) return current
   const d = new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, 1)
