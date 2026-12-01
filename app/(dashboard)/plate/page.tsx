@@ -1,22 +1,9 @@
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/server"
 import { Card, CardContent } from "@/components/ui/card"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { FileText, Plus, Eye } from "lucide-react"
-import { formatCurrency } from "@/lib/utils/format"
-
-const MESECI = [
-  "", "Januar", "Februar", "Mart", "April", "Maj", "Jun",
-  "Jul", "Avgust", "Septembar", "Oktobar", "Novembar", "Decembar",
-]
+import { FileText, Plus } from "lucide-react"
+import { PlateTabela, type PlateRow } from "@/components/plate/PlateTabela"
 
 export default async function PlateListPage() {
   const supabase = await createClient()
@@ -38,13 +25,19 @@ export default async function PlateListPage() {
 
   const list = reports ?? []
   type Row = Record<string, unknown> & { employees?: { ime?: string; prezime?: string } | { ime?: string; prezime?: string }[] | null }
-  type PlateRow = { id: unknown; mesec: unknown; godina: unknown; neto_za_isplatu: unknown; status: unknown; employeeName: string }
   const rows: PlateRow[] = list.map((r: Row) => {
     const emp = Array.isArray(r.employees) ? r.employees[0] : r.employees
     const employeeName = emp
       ? `${String(emp.ime ?? "")} ${String(emp.prezime ?? "")}`.trim()
       : "—"
-    return { id: r.id, mesec: r.mesec, godina: r.godina, neto_za_isplatu: r.neto_za_isplatu, status: r.status, employeeName }
+    return {
+      id: String(r.id),
+      mesec: Number(r.mesec),
+      godina: Number(r.godina),
+      neto: Number(r.neto_za_isplatu ?? 0),
+      status: String(r.status ?? ""),
+      employeeName,
+    }
   })
 
   return (
@@ -74,76 +67,7 @@ export default async function PlateListPage() {
               </Button>
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow className="border-[#E5E7EB] hover:bg-transparent">
-                  <TableHead className="bg-[#F9FAFB] text-xs font-semibold uppercase text-[#6B7280]">
-                    Radnik
-                  </TableHead>
-                  <TableHead className="bg-[#F9FAFB] text-xs font-semibold uppercase text-[#6B7280]">
-                    Period
-                  </TableHead>
-                  <TableHead className="bg-[#F9FAFB] text-xs font-semibold uppercase text-[#6B7280]">
-                    Neto za isplatu
-                  </TableHead>
-                  <TableHead className="bg-[#F9FAFB] text-xs font-semibold uppercase text-[#6B7280]">
-                    Status
-                  </TableHead>
-                  <TableHead className="bg-[#F9FAFB] text-xs font-semibold uppercase text-[#6B7280] text-right">
-                    Akcije
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => {
-                  const status = String(row.status ?? "")
-                  return (
-                  <TableRow key={String(row.id)} className="border-[#F3F4F6] hover:bg-[#F4F5F7]">
-                    <TableCell className="text-sm font-medium text-[#111827]">
-                      {row.employeeName}
-                    </TableCell>
-                    <TableCell className="text-sm text-[#6B7280]">
-                      {MESECI[Number(row.mesec)]} {String(row.godina ?? "")}
-                    </TableCell>
-                    <TableCell className="text-sm font-medium text-[#111827]">
-                      {formatCurrency(Number(row.neto_za_isplatu ?? 0))}
-                    </TableCell>
-                    <TableCell>
-                      <span
-                        className={
-                          status === "isplacen"
-                            ? "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#D1FAE5] text-[#16A34A]"
-                            : status === "finalizovan"
-                              ? "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#DBEAFE] text-[#2563EB]"
-                              : "inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#F3F4F6] text-[#6B7280]"
-                        }
-                      >
-                        {status === "nacrt" ? "Nacrt" : status === "finalizovan" ? "Finalizovan" : "Isplaćen"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild size="sm" className="bg-[#2563EB] hover:bg-[#1D4ED8]">
-                        <Link href={`/plate/${String(row.id)}`}>
-                          <Eye className="mr-1.5 h-4 w-4" />
-                          Pogledaj
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                  )
-                })}
-                {/* UKUPNO red */}
-                <TableRow className="border-t-2 border-[#E5E7EB] bg-[#F9FAFB] hover:bg-[#F9FAFB]">
-                  <TableCell className="text-sm font-bold text-[#111827]">UKUPNO</TableCell>
-                  <TableCell />
-                  <TableCell className="text-sm font-bold text-[#111827]">
-                    {formatCurrency(rows.reduce((s, r) => s + Number(r.neto_za_isplatu ?? 0), 0))}
-                  </TableCell>
-                  <TableCell />
-                  <TableCell />
-                </TableRow>
-              </TableBody>
-            </Table>
+            <PlateTabela rows={rows} />
           )}
         </CardContent>
       </Card>
