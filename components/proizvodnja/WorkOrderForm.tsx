@@ -2,12 +2,16 @@
 
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { useForm } from "react-hook-form"
+import { useForm, type FieldErrors } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { useToast } from "@/components/ui/use-toast"
+import {
+  NalogSacuvanDialog,
+  razloziIzGresakaForme,
+  type RezultatCuvanja,
+} from "@/components/proizvodnja/NalogSacuvanDialog"
 import { createWorkOrder, updateWorkOrder, getNextBrojNaloga, getLotPredlog } from "@/app/actions/work-orders"
 import { parseLotBroj } from "@/lib/proizvodnja/lot-broj"
 import { WorkOrderCard } from "@/components/proizvodnja/WorkOrderCard"
@@ -41,7 +45,8 @@ export function WorkOrderForm({
   initialData,
 }: Props) {
   const router = useRouter()
-  const { toast } = useToast()
+  const [rezultat, setRezultat] = useState<RezultatCuvanja | null>(null)
+  const [posleUspeha, setPosleUspeha] = useState<string | null>(null)
 
   const form = useForm<WorkOrderFormValues>({
     resolver: zodResolver(workOrderSchema),
@@ -133,34 +138,55 @@ export function WorkOrderForm({
     }
   }, [mode, datumYMD, initialData?.broj_naloga, form])
 
+  const neSacuvano = (razlozi: string[]) =>
+    setRezultat({ uspeh: false, naslov: "Nalog NIJE sačuvan", razlozi })
+
   const onSubmit = async (values: WorkOrderFormValues) => {
+    const [g, m, d] = values.datum.split("-")
+    const detalji = [
+      `Datum: ${d}.${m}.${g}.`,
+      `Smena: ${values.smena}`,
+      ...(values.pakovanje.lot_broj ? [`LOT: ${values.pakovanje.lot_broj}`] : []),
+    ]
     try {
+      let result: { success: true; id: string } | { success: false; error: string }
       if (mode === "edit" && workOrderId) {
-        const result = await updateWorkOrder(workOrderId, values)
-        if (result.success) {
-          toast({ title: "Nalog izmenjen.", description: "Izmene su sačuvane." })
-          router.push(`/proizvodnja/${workOrderId}`)
-        } else {
-          toast({ title: "Greška", description: result.error, variant: "destructive" })
-        }
+        const r = await updateWorkOrder(workOrderId, values)
+        result = r.success ? { success: true, id: workOrderId } : r
       } else {
-        const result = await createWorkOrder(values)
-        if (result.success) {
-          toast({ title: "Nalog kreiran.", description: "Radni nalog je uspešno kreiran." })
-          router.push(`/proizvodnja/${result.data.id}`)
-        } else {
-          toast({ title: "Greška", description: result.error, variant: "destructive" })
-        }
+        const r = await createWorkOrder(values)
+        result = r.success ? { success: true, id: r.data.id } : r
+      }
+      if (result.success) {
+        setPosleUspeha(`/proizvodnja/${result.id}`)
+        setRezultat({
+          uspeh: true,
+          naslov: mode === "edit" ? "Izmene su sačuvane" : "Nalog je sačuvan",
+          detalji,
+        })
+      } else {
+        neSacuvano([result.error || "Nepoznata greška na serveru."])
       }
     } catch {
-      toast({ title: "Greška", description: "Greška pri čuvanju naloga.", variant: "destructive" })
+      neSacuvano(["Nema veze sa serverom. Proverite internet i pokušajte ponovo."])
     }
+  }
+
+  const onInvalid = (errors: FieldErrors<WorkOrderFormValues>) => {
+    const razlozi = razloziIzGresakaForme(errors)
+    neSacuvano(razlozi.length > 0 ? razlozi : ["Neka polja nisu dobro popunjena."])
+  }
+
+  const zatvoriRezultat = () => {
+    setRezultat(null)
+    if (posleUspeha) router.push(posleUspeha)
   }
 
   const isSubmitting = form.formState.isSubmitting
 
   return (
-    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-5">
+    <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-5">
+      <NalogSacuvanDialog rezultat={rezultat} onZatvori={zatvoriRezultat} />
       <WorkOrderCard title="Zaglavlje">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2">
